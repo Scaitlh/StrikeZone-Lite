@@ -162,7 +162,8 @@
   function normalize(input){
     var s=String(input||'').trim().toLowerCase().replace(/\s+/g,'');
     if(!s) return null;
-    if(/^(sh|sz|bj|hk|us)[a-z0-9.]+$/.test(s)) return s;
+    if(s.slice(0,2)==='us') return 'us'+s.slice(2).toUpperCase();
+    if(/^(sh|sz|bj|hk)[a-z0-9.]+$/.test(s)) return s;
     if(/^\d{6}$/.test(s)){
       if(/^6/.test(s)) return 'sh'+s;
       if(/^(0|3)/.test(s)) return 'sz'+s;
