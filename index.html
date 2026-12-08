@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StrikeZone Lite · 极简行情工作台</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#ffffff; --line:#e6e8ed; --text:#1a1d24; --muted:#8b909c;
+    --accent:#f2711c; --accent-soft:#fff2e8; --up:#e0392b; --down:#12996a; --flat:#8b909c;
+    --shadow:0 1px 3px rgba(20,25,40,.05),0 8px 24px rgba(20,25,40,.04);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{--bg:#111318;--card:#1b1f27;--line:#2b303b;--text:#e8ebf2;--muted:#8b93a3;
+      --accent:#ff8a3d;--accent-soft:#3a2718;--up:#ff5c4d;--down:#2dc084;
+      --shadow:0 1px 3px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.2);}
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:980px;margin:0 auto;padding:28px 20px 60px}
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+  .brand{display:flex;align-items:center;gap:11px}
+  .logo{width:36px;height:36px;border-radius:10px;background:var(--accent);color:#fff;
+    display:grid;place-items:center;font-weight:800;font-size:17px;letter-spacing:-1px;flex:none}
+  h1{margin:0;font-size:20px;letter-spacing:-.4px;font-weight:700}
+  .sub{color:var(--muted);font-size:12px;margin-top:2px}
+  .status{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--down);display:inline-block;margin-right:5px}
+  .dot.err{background:var(--up)}
+  button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--text);
+    border-radius:8px;padding:7px 13px;transition:.15s}
+  button:hover{border-color:var(--accent);color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  button.primary:hover{opacity:.88;color:#fff}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+  .toolbar{padding:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .inputbox{position:relative;flex:1;min-width:220px}
+  input{width:100%;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);
+    border-radius:8px;padding:8px 12px;outline:none}
+  input:focus{border-color:var(--accent)}
+  .suggest{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:20;background:var(--card);
+    border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);overflow:hidden;display:none}
+  .suggest div{padding:9px 12px;cursor:pointer;font-size:13px;display:flex;justify-content:space-between;gap:10px}
+  .suggest div:hover{background:var(--accent-soft)}
+  .suggest span:last-child{color:var(--muted);font-variant-numeric:tabular-nums}
+  table{width:100%;border-collapse:collapse}
+  th{font-size:11px;font-weight:600;color:var(--muted);text-align:right;padding:11px 14px;
+    border-bottom:1px solid var(--line);white-space:nowrap;letter-spacing:.3px}
+  th:first-child,td:first-child{text-align:left}
+  th:last-child,td:last-child{text-align:right;width:42px}
+  td{padding:12px 14px;border-bottom:1px solid var(--line);text-align:right;
+    font-variant-numeric:tabular-nums;white-space:nowrap}
+  tbody tr.main{cursor:pointer}
+  tbody tr.main:hover{background:var(--bg)}
+  tbody tr:last-child td{border-bottom:none}
+  .name{font-weight:600;font-size:14px}
+  .code{color:var(--muted);font-size:11px;margin-top:2px;font-variant-numeric:tabular-nums}
+  .price{font-weight:700;font-size:15px}
+  .up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--flat)}
+  .pctcell{min-width:120px}
+  .pctwrap{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+  .bar{width:52px;height:5px;border-radius:3px;background:var(--line);overflow:hidden;flex:none}
+  .bar i{display:block;height:100%;border-radius:3px}
+  .pct{font-weight:700;min-width:58px;display:inline-block;text-align:right}
+  .del{border:none;background:transparent;color:var(--muted);padding:2px 6px;font-size:16px;line-height:1}
+  .del:hover{color:var(--up);border:none}
+  .detail td{padding:0;border-bottom:1px solid var(--line)}
+  .detail .inner{padding:16px 18px 18px;background:var(--bg)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:12px}
+  .kv{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+  .kv .k{font-size:11px;color:var(--muted);margin-bottom:4px}
+  .kv .v{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+  .sparks{height:44px;margin-top:14px;display:flex;align-items:center;gap:3px}
+  .sparks .band{flex:1;height:100%;border-radius:6px;background:var(--line);position:relative;overflow:hidden}
+  .sparks .band i{position:absolute;left:0;right:0;background:var(--accent-soft)}
+  .sparks .band b{position:absolute;width:3px;height:100%;background:var(--accent);border-radius:2px}
+  .empty{padding:48px 20px;text-align:center;color:var(--muted)}
+  .banner{margin-bottom:14px;padding:10px 14px;border-radius:8px;font-size:13px;display:none}
+  .banner.err{display:block;background:rgba(224,57,43,.09);color:var(--up);border:1px solid rgba(224,57,43,.25)}
+  footer{margin-top:22px;font-size:12px;color:var(--muted);line-height:1.8}
+  details{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+  summary{cursor:pointer;font-weight:600;color:var(--text);font-size:13px}
+  details p{margin:10px 0 0}
+  code{background:var(--bg);padding:1px 5px;border-radius:4px;font-size:12px}
+  .foot-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  @media(max-width:640px){
+    .wrap{padding:18px 12px 40px}
+    th:nth-child(5),td:nth-child(5),th:nth-child(6),td:nth-child(6){display:none}
+    td,th{padding:10px 8px}
+    .pctcell{min-width:86px}
+    .bar{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">SZ</div>
+      <div><h1>StrikeZone <span style="color:var(--accent)">Lite</span></h1>
+        <div class="sub">极简行情工作台 · 按需取数，不轮询，不卡顿</div></div>
+    </div>
+    <div class="status">
+      <span id="stat"><span class="dot"></span>就绪</span>
+      <button id="refresh" class="primary">刷新行情</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner"></div>
+
+  <div class="card toolbar">
+    <div class="inputbox">
+      <input id="addInput" placeholder="输入代码或名称添加，如 600519 / 腾讯控股 / AAPL" autocomplete="off">
+      <div id="suggest" class="suggest"></div>
+    </div>
+    <button id="addBtn">添加</button>
+    <button id="shareBtn" title="复制带自选列表的链接，发给别人打开即可">复制分享链接</button>
+    <button id="resetBtn">恢复默认</button>
+  </div>
+
+  <div class="card">
+    <table>
+      <thead><tr>
+        <th>名称 / 代码</th><th>最新价</th><th>涨跌</th><th>涨跌幅</th>
+        <th>成交量</th><th>数据时间</th><th></th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div id="empty" class="empty" style="display:none">列表是空的，在上面输入代码添加一只吧。</div>
+  </div>
+
+  <footer>
+    <div class="foot-actions">
+      <button id="clearBtn">清空列表</button>
+      <span id="count" style="align-self:center"></span>
+    </div>
+    <details>
+      <summary>使用说明 / 为什么它不卡</summary>
+      <p>1. <b>只有一个取数接口</b>：所有自选股合并成一次请求，点「刷新」才取一次；没有定时器、没有轮询、没有 WebSocket、没有后台服务。打开页面自动取一次，之后完全靠你手动触发。</p>
+      <p>2. <b>零依赖零后端</b>：整个工作台就是一个 <code>index.html</code>，双击即可用；也可以放到任意静态托管（GitHub Pages / 内网 / U 盘发给别人）。</p>
+      <p>3. <b>数据留在本地</b>：自选列表存在浏览器 localStorage，不上传任何服务器。「复制分享链接」会把列表写进网址，别人打开就看到同一组自选股。</p>
+      <p>4. <b>支持市场</b>：沪深京 A 股（<code>600519</code>、<code>000001</code>）、指数（<code>000001</code> 会被识别为沪市指数时请写 <code>sh000001</code>）、港股（<code>hk00700</code> 或 <code>700</code>）、美股（<code>usAAPL</code> 或 <code>AAPL</code>）。</p>
+      <p>5. 数据源为腾讯财经公开行情接口，非交易时段显示最近收盘价。<b>行情有延迟，仅供参考，不构成投资建议。</b></p>
+    </details>
+    <div style="margin-top:12px">StrikeZone Lite · 轻量分支，独立于完整版 StrikeZone。</div>
+  </footer>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var LS='szl_watchlist_v1';
+  var DEFAULT=['sh600519','sz000001','sz300750','sh000001','hk00700'];
+  var list=[], quotes={}, openCode=null, maxPct=1;
+
+  var $=function(id){return document.getElementById(id)};
+
+  /* ---------- 代码规范化 ---------- */
+  function normalize(input){
+    var s=String(input||'').trim().toLowerCase().replace(/\s+/g,'');
+    if(!s) return null;
+    if(/^(sh|sz|bj|hk|us)[a-z0-9.]+$/.test(s)) return s;
+    if(/^\d{6}$/.test(s)){
+      if(/^6/.test(s)) return 'sh'+s;
+      if(/^(0|3)/.test(s)) return 'sz'+s;
+      if(/^(4|8)/.test(s)) return 'bj'+s;
+    }
+    if(/^\d{1,5}$/.test(s)) return 'hk'+('00000'+s).slice(-5);
+    if(/^[a-z][a-z0-9.\-]{0,9}$/.test(s)) return 'us'+s.toUpperCase();
+    return null;
+  }
+  function market(c){ return /^hk/.test(c)?'HK':/^us/.test(c)?'US':'CN'; }
+  function moneyUnit(c){ return market(c)==='US'?'美元':market(c)==='HK'?'港元':'万元'; }
+  function num(v){ var n=parseFloat(v); return isFinite(n)?n:0; }
+
+  /* ---------- 列表持久化 ---------- */
+  function loadList(){
+    var hash=decodeURIComponent(location.hash.replace(/^#/,''));
+    if(hash){
+      var h=hash.split(',').map(normalize).filter(Boolean);
+      if(h.length) return h.filter(function(v,i,a){return a.indexOf(v)===i});
+    }
+    try{ var raw=localStorage.getItem(LS); if(raw){var a=JSON.parse(raw); if(a&&a.length) return a;} }catch(e){}
+    return DEFAULT.slice();
+  }
+  function saveList(){
+    try{ localStorage.setItem(LS,JSON.stringify(list)); }catch(e){}
+    try{ history.replaceState(null,'','#'+list.join(',')); }catch(e){}
+  }
+
+  /* ---------- 唯一取数接口：一次请求拿全部 ---------- */
+  function fetchQuotes(codes){
+    return new Promise(function(resolve,reject){
+      var s=document.createElement('script');
+      s.charset='GBK';
+      s.src='https://qt.gtimg.cn/q='+codes.join(',')+'&_='+Date.now();
+      var done=false;
+      var timer=setTimeout(function(){ finish(new Error('请求超时，请检查网络后重试')); },12000);
+      function finish(err){
+        if(done) return; done=true; clearTimeout(timer);
+        s.onload=s.onerror=null; if(s.parentNode) s.parentNode.removeChild(s);
+        if(err) return reject(err);
+        var out={};
+        codes.forEach(function(c){
+          var key='v_'+c, raw=window[key];
+          if(raw && typeof raw==='string' && raw.split('~').length>10) out[c]=parseQuote(raw,c);
+          try{ delete window[key]; }catch(e){ window[key]=undefined; }
+        });
+        resolve(out);
+      }
+      s.onload=function(){ finish(null); };
+      s.onerror=function(){ finish(new Error('行情源连接失败（可能是网络或代理拦截）')); };
+      document.head.appendChild(s);
+    });
+  }
+  function parseQuote(raw,c){
+    var f=raw.split('~');
+    var prev=num(f[4]), high=num(f[33]), low=num(f[34]);
+    return {
+      code:c, name:f[1]||c, symbol:f[2]||c,
+      price:num(f[3]), prev:prev, open:num(f[5]),
+      change:num(f[31]), pct:num(f[32]), high:high, low:low,
+      volume:num(f[36])||num(f[6]), amount:num(f[37]),
+      turnover:num(f[38]), pe:num(f[39]), cap:num(f[45]),
+      time:(f[30]||'').replace(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/,'$1-$2-$3 $4:$5:$6'),
+      amp: prev? (high-low)/prev*100 : 0
+    };
+  }
+
+  /* ---------- 代码联想（仅输入时触发，按需单请求） ---------- */
+  var sgTimer=null, sgSeq=0;
+  function suggest(kw){
+    clearTimeout(sgTimer);
+    if(kw.length<2){ $('suggest').style.display='none'; return; }
+    sgTimer=setTimeout(function(){
+      var fn='szl_sg_'+(++sgSeq), s=document.createElement('script'), settled=false;
+      window[fn]=function(data){
+        if(settled) return; settled=true; cleanup();
+        var rows=((data&&data.QuotationCodeTable&&data.QuotationCodeTable.Data)||[]).filter(function(d){
+          return /^(1|0)\./.test(d.QuoteID||'');
+        }).slice(0,6);
+        var box=$('suggest'); box.innerHTML='';
+        rows.forEach(function(d){
+          var code=(d.QuoteID.indexOf('1.')===0?'sh':'sz')+d.Code;
+          var el=document.createElement('div');
+          el.innerHTML='<span>'+escapeHtml(d.Name)+'</span><span>'+escapeHtml(d.Code)+'</span>';
+          el.onclick=function(){ box.style.display='none'; $('addInput').value=''; addStock(code); };
+          box.appendChild(el);
+        });
+        box.style.display=rows.length?'block':'none';
+      };
+      function cleanup(){ clearTimeout(t); try{delete window[fn]}catch(e){window[fn]=undefined} if(s.parentNode)s.parentNode.removeChild(s); }
+      var t=setTimeout(function(){ if(settled)return; settled=true; cleanup(); $('suggest').style.display='none'; },8000);
+      s.src='https://searchapi.eastmoney.com/api/suggest/get?input='+encodeURIComponent(kw)
+        +'&type=14&token=D43BF722C8E33BDC906FB84D85E326E8&count=6&cb='+fn;
+      s.onerror=function(){ if(settled)return; settled=true; cleanup(); };
+      document.head.appendChild(s);
+    },320);
+  }
+  function escapeHtml(s){ return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]}); }
+
+  /* ---------- 渲染 ---------- */
+  function fmt(n,d){ return (n||0).toLocaleString('zh-CN',{minimumFractionDigits:d===undefined?2:d,maximumFractionDigits:d===undefined?2:d}); }
+  function fmtVol(c,n){
+    if(market(c)==='US') return fmt(n/1e6,2)+'M';
+    if(n>=1e8) return fmt(n/1e8,2)+'亿';
+    if(n>=1e4) return fmt(n/1e4,2)+'万';
+    return fmt(n,0);
+  }
+  function cls(v){ return v>0?'up':v<0?'down':'flat'; }
+  function signed(v,d){ return (v>0?'+':'')+fmt(v,d); }
+
+  function render(){
+    var tb=$('tbody'); tb.innerHTML='';
+    $('empty').style.display=list.length?'none':'block';
+    $('count').textContent='共 '+list.length+' 只 · 数据 '+Object.keys(quotes).length+' 条';
+    maxPct=Math.max(1, Math.max.apply(null,list.map(function(c){return Math.abs((quotes[c]||{}).pct||0)}).concat([1])));
+
+    list.forEach(function(c){
+      var q=quotes[c], k=cls(q?q.pct:0);
+      var tr=document.createElement('tr'); tr.className='main';
+      var time=q?q.time:'—';
+      tr.innerHTML=
+        '<td><div class="name">'+escapeHtml(q?q.name:c)+'</div><div class="code">'+escapeHtml(c.toUpperCase())+'</div></td>'+
+        '<td class="price '+k+'">'+(q?fmt(q.price):'—')+'</td>'+
+        '<td class="'+k+'">'+(q?signed(q.change):'—')+'</td>'+
+        '<td class="pctcell"><div class="pctwrap">'+
+          '<span class="bar"><i style="width:'+(q?Math.min(100,Math.abs(q.pct)/maxPct*100):0)+'%;background:var(--'+(q&&q.pct>0?'up':q&&q.pct<0?'down':'flat')+')"></i></span>'+
+          '<span class="pct '+k+'">'+(q?signed(q.pct)+'%':'—')+'</span></div></td>'+
+        '<td class="muted">'+(q?fmtVol(c,q.volume):'—')+'</td>'+
+        '<td style="color:var(--muted);font-size:12px">'+escapeHtml(time.slice(-8)||'—')+'</td>'+
+        '<td><button class="del" title="移除">×</button></td>';
+      tr.onclick=function(){ openCode=(openCode===c?null:c); render(); };
+      tr.querySelector('.del').onclick=function(e){ e.stopPropagation(); removeStock(c); };
+      tb.appendChild(tr);
+
+      if(openCode===c){
+        var d=document.createElement('tr'); d.className='detail';
+        d.innerHTML='<td colspan="7"><div class="inner">'+detailHtml(q,c)+'</div></td>';
+        tb.appendChild(d);
+      }
+    });
+  }
+  function kv(k,v,kls){ return '<div class="kv"><div class="k">'+k+'</div><div class="v '+(kls||'')+'">'+v+'</div></div>'; }
+  function detailHtml(q,c){
+    if(!q) return '<div style="color:var(--muted)">暂无数据，点击「刷新行情」获取。</div>';
+    var k=cls(q.pct);
+    var items=[
+      kv('今开',fmt(q.open),cls(q.open-q.prev)),
+      kv('昨收',fmt(q.prev)),
+      kv('最高',fmt(q.high),cls(q.high-q.prev)),
+      kv('最低',fmt(q.low),cls(q.low-q.prev)),
+      kv('涨跌额',signed(q.change),k),
+      kv('涨跌幅',signed(q.pct)+'%',k),
+      kv('振幅',fmt(q.amp)+'%'),
+      kv('成交量',fmtVol(c,q.volume)),
+      kv('成交额',fmt(q.amount,0)+' '+moneyUnit(c))
+    ];
+    if(market(c)==='CN'){
+      if(q.turnover) items.push(kv('换手率',fmt(q.turnover)+'%'));
+      if(q.pe) items.push(kv('市盈率',fmt(q.pe)));
+      if(q.cap) items.push(kv('总市值',fmt(q.cap/1e4,2)+'亿'));
+    }
+    var pos=q.high>q.low?Math.max(0,Math.min(100,(q.price-q.low)/(q.high-q.low)*100)):50;
+    var band='<div class="sparks"><div class="band" title="当日价格区间：'+fmt(q.low)+' ~ '+fmt(q.high)+'">'+
+      '<i style="top:0;bottom:0"></i><b style="left:'+pos+'%;background:var(--'+(q.pct>0?'up':q.pct<0?'down':'flat')+')"></b>'+
+      '</div></div><div style="font-size:11px;color:var(--muted);margin-top:4px">竖标为现价在当日高低区间中的位置 · 数据时间 '+escapeHtml(q.time||'—')+'</div>';
+    return '<div class="grid">'+items.join('')+'</div>'+band;
+  }
+
+  function setStatus(text,isErr){
+    $('stat').innerHTML='<span class="dot'+(isErr?' err':'')+'"></span>'+escapeHtml(text);
+  }
+  function banner(msg){
+    var b=$('banner');
+    if(msg){ b.className='banner err'; b.textContent=msg; } else { b.className='banner'; b.textContent=''; }
+  }
+
+  /* ---------- 动作 ---------- */
+  function refresh(){
+    if(!list.length){ setStatus('列表为空'); return; }
+    $('refresh').disabled=true; setStatus('正在取数…'); banner('');
+    fetchQuotes(list).then(function(out){
+      var got=Object.keys(out).length;
+      Object.keys(out).forEach(function(c){ quotes[c]=out[c]; });
+      render();
+      var t=(out[list[0]]||{}).time||'';
+      setStatus(got?('已更新 '+got+' 只 · '+t.slice(-8)):'未返回数据');
+      if(!got) banner('行情源没有返回数据，可能是代码有误或临时限流，稍后重试。');
+      $('refresh').disabled=false;
+    }).catch(function(e){
+      banner(e.message+'。已保留上次成功获取的数据，不会清空列表。');
+      setStatus('取数失败',true); $('refresh').disabled=false;
+    });
+  }
+  function addStock(code){
+    var c=normalize(code);
+    if(!c){ banner('没认出这个代码。支持 600519 / hk00700 / AAPL / usAAPL 等写法。'); return; }
+    if(list.indexOf(c)>=0){ banner('这只已经在列表里了。'); return; }
+    if(list.length>=40){ banner('Lite 版最多 40 只，保持轻量。'); return; }
+    list.push(c); saveList(); render(); banner('');
+    $('addInput').value=''; $('suggest').style.display='none';
+    setStatus('已添加 '+c.toUpperCase()+'，点「刷新行情」取数');
+  }
+  function removeStock(c){
+    list=list.filter(function(x){return x!==c}); delete quotes[c];
+    if(openCode===c) openCode=null;
+    saveList(); render(); banner('');
+  }
+
+  $('addBtn').onclick=function(){ addStock($('addInput').value); };
+  $('addInput').onkeydown=function(e){ if(e.key==='Enter'){ addStock($('addInput').value); } };
+  $('addInput').oninput=function(){ suggest(this.value.trim()); };
+  document.addEventListener('click',function(e){
+    if(!$('addInput').contains(e.target) && !$('suggest').contains(e.target)) $('suggest').style.display='none';
+  });
+  $('refresh').onclick=refresh;
+  $('resetBtn').onclick=function(){ list=DEFAULT.slice(); quotes={}; openCode=null; saveList(); render(); refresh(); };
+  $('clearBtn').onclick=function(){ list=[]; quotes={}; openCode=null; saveList(); render(); setStatus('列表已清空'); };
+  $('shareBtn').onclick=function(){
+    var url=location.href.split('#')[0]+'#'+list.join(',');
+    function ok(){ setStatus('分享链接已复制，发给别人即可打开'); }
+    function fallback(){ prompt('复制这个链接发给别人：',url); }
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(url).then(ok,fallback);
+    } else fallback();
+  };
+
+  /* ---------- 启动：只取一次，之后全靠手动 ---------- */
+  list=loadList(); saveList(); render(); refresh();
+})();
+</script>
+</body>
+</html>
