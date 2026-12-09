@@ -76,6 +76,10 @@
   .b-far{background:var(--bg);color:var(--muted)}
   .hit{background:rgba(224,57,43,.07)}
   .empty{padding:34px 16px;text-align:center;color:var(--muted);font-size:13px}
+  .formmsg{font-size:12px;margin-top:8px;min-height:18px;color:var(--down)}
+  .formmsg.err{color:var(--up)}
+  .quick{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+  .quick .qtitle{font-size:12px;color:var(--muted);margin-bottom:8px}
   .banner{padding:10px 14px;border-radius:9px;font-size:13px;margin-bottom:14px;
     background:var(--soft);border:1px solid rgba(242,113,28,.3);color:var(--text)}
   .banner.err{background:rgba(224,57,43,.09);border-color:rgba(224,57,43,.3);color:var(--up)}
@@ -130,7 +134,7 @@
   <header>
     <div class="brand"><div class="logo">SZ</div>
       <div><h1>StrikeZone <span style="color:var(--accent)">Lite</span></h1>
-        <div class="sub">本地投研工作台 · 手填现价 · 零 API · 数据只在你浏览器里</div></div></div>
+        <div class="sub">本地投研工作台 · 手填现价 · 可选按需拉取 · 数据只在你浏览器里</div></div></div>
     <div class="save-state"><i></i><span id="saveState">已就绪</span></div>
   </header>
 
@@ -376,6 +380,7 @@ function fld(label,id,type,value,extra){
 }
 function emptyRow(cols,text){return'<tr><td colspan="'+cols+'" class="empty">'+text+'</td></tr>'}
 function banner(msg,isErr){$('banner').innerHTML=msg?'<div class="banner'+(isErr?' err':'')+'">'+esc(msg)+'</div>':''}
+function formMsg(id,msg,isErr){var e=$(id);if(!e)return;e.className='formmsg'+(isErr?' err':'');e.textContent=msg||''}
 function stat(k,v,x,kls){return'<div class="stat"><div class="k">'+k+'</div><div class="v '+(kls||'')+'">'+v+'</div><div class="x">'+x+'</div></div>'}
 
 /* ---------- 视图：持仓看板 ---------- */
@@ -408,10 +413,20 @@ function viewDash(){
   });
   h+='</tbody></table>';
   h+='<div class="row mt" style="border-top:1px solid var(--line);padding-top:14px">'+
-    '<div class="fld"><label>新增持仓</label><select id="posAid" style="min-width:170px">'+assetOpts()+'</select></div>'+
+    '<div class="fld"><label>新增持仓 · 已有标的</label><select id="posAid" style="min-width:170px">'+
+    (DB.assets.length?assetOpts():'<option value="">（标的库为空）</option>')+'</select></div>'+
     fld('成本价','posCost','number','', 'step="any"')+fld('数量','posQty','number','', 'step="any"')+
-    '<button class="primary" data-act="pos-add">添加持仓</button>'+
-    '<span class="muted" style="font-size:12px">没有标的？先去「击球区」页添加。</span></div></div>';
+    '<button class="primary" data-act="pos-add">添加持仓</button></div>'+
+    '<div id="dashMsg" class="formmsg"></div>'+
+    '<div class="quick"><div class="qtitle">标的不在列表？在这里直接建档并持仓，一步搞定：</div>'+
+    '<div class="row">'+
+    fld('代码','qCode','text','', 'placeholder="SH600519" style="width:130px"')+
+    fld('名称','qName','text','', 'placeholder="贵州茅台" style="width:120px"')+
+    '<div class="fld"><label>币种</label><select id="qCur">'+curOpts('CNY')+'</select></div>'+
+    fld('现价','qPrice','number','', 'step="any"')+
+    fld('成本价','qCost','number','', 'step="any"')+fld('数量','qQty','number','', 'step="any"')+
+    '<button class="primary" data-act="quick-add">建档并持仓</button></div>'+
+    '<div class="muted" style="font-size:12px;margin-top:6px">建档后到「击球区」补合理价和击球区价格即可；现价之后可随时手填或拉取。</div></div></div>';
 
   h+='<div class="card"><h2>现金</h2><p class="hint">按币种填写，自动按汇率折算进总权益。改完立即保存。</p><div class="row">'+
     CURRENCIES.map(function(c){return'<div class="fld"><label>'+c+' '+CUR_NAME[c]+'</label>'+
@@ -447,7 +462,8 @@ function viewWatch(){
     '<div class="fld"><label>币种</label><select id="aCur">'+curOpts('CNY')+'</select></div>'+
     fld('现价','aPrice','number','', 'step="any"')+fld('合理价','aFair','number','', 'step="any"')+
     fld('击球区','aStrike','number','', 'step="any"')+
-    '<button class="primary" data-act="asset-add">添加标的</button></div></div>';
+    '<button class="primary" data-act="asset-add">添加标的</button></div>'+
+    '<div id="watchMsg" class="formmsg"></div></div>';
   return h;
 }
 
@@ -634,20 +650,31 @@ function act(a){
     case 'fetch': doFetch(false);break;
     case 'asset-add':{
       var code=val('aCode').trim().toUpperCase(),name=val('aName').trim();
-      if(!code||!name)return banner('代码和名称都要填。',true);
+      if(!code||!name){formMsg('watchMsg','代码和名称都要填。',true);return banner('代码和名称都要填。',true)}
       DB.assets.push({id:uid(),code:code,name:name,market:'',cur:val('aCur'),
         price:n(val('aPrice')),fair:n(val('aFair')),strike:n(val('aStrike')),lists:[]});
-      save();banner('');render();break;}
+      save();banner('');render();formMsg('watchMsg','✓ 已添加标的：'+name+'（'+code+'）');break;}
     case 'asset-del':{
       if(!confirm('删除这个标的？相关持仓、笔记、交易记录里的名称会显示为「已删除」。'))return;
       DB.assets=DB.assets.filter(function(x){return x.id!==id});
       DB.positions=DB.positions.filter(function(p){return p.aid!==id});
       save();render();break;}
     case 'pos-add':{
-      var aid=val('posAid');if(!aid)return banner('请先在「击球区」添加标的。',true);
-      if(!n(val('posQty')))return banner('数量要大于 0。',true);
-      DB.positions.push({id:uid(),aid:aid,cost:n(val('posCost')),qty:n(val('posQty'))});
-      save();banner('');render();break;}
+      var aid=val('posAid');
+      if(!aid){formMsg('dashMsg','还没有标的：用下方「建档并持仓」直接新建，或先去「击球区」添加。',true);return}
+      var pq=n(val('posQty'));if(!pq){formMsg('dashMsg','数量要大于 0。',true);return}
+      DB.positions.push({id:uid(),aid:aid,cost:n(val('posCost')),qty:pq});
+      save();banner('');render();formMsg('dashMsg','✓ 已添加持仓：'+aname(aid)+' × '+fmt(pq,0));break;}
+    case 'quick-add':{
+      var qcode=val('qCode').trim().toUpperCase(),qname=val('qName').trim(),qqty=n(val('qQty'));
+      if(!qcode||!qname){formMsg('dashMsg','代码和名称都要填。',true);return}
+      if(!qqty){formMsg('dashMsg','数量要大于 0。',true);return}
+      var na={id:uid(),code:qcode,name:qname,market:'',cur:val('qCur'),price:n(val('qPrice')),
+        fair:0,strike:0,lists:[]};
+      DB.assets.push(na);
+      DB.positions.push({id:uid(),aid:na.id,cost:n(val('qCost')),qty:qqty});
+      save();banner('');render();
+      formMsg('dashMsg','✓ 已建档并持仓：'+qname+' × '+fmt(qqty,0)+'。去「击球区」补合理价 / 击球区价格。');break;}
     case 'pos-del': DB.positions=DB.positions.filter(function(x){return x.id!==id});save();render();break;
     case 'note-sel': noteId=id;render();break;
     case 'note-template':{
@@ -705,6 +732,16 @@ function act(a){
 }
 document.addEventListener('click',function(e){
   var a=e.target.closest('[data-act]');if(a)act(a);
+});
+document.addEventListener('keydown',function(e){
+  if(e.key!=='Enter')return;
+  var id=e.target.id,actName='';
+  if(/^a(Code|Name|Cur|Price|Fair|Strike)$/.test(id))actName='asset-add';
+  else if(/^pos(Cost|Qty)$/.test(id))actName='pos-add';
+  else if(/^q(Code|Name|Cur|Price|Cost|Qty)$/.test(id))actName='quick-add';
+  if(!actName)return;
+  e.preventDefault();
+  var b=document.querySelector('[data-act="'+actName+'"]');if(b)b.click();
 });
 document.addEventListener('change',function(e){
   var t=e.target;
