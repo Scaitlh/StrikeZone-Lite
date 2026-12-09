@@ -259,19 +259,28 @@ function apr(premium,margin,days){return (margin>0&&days>0)?premium/margin/days*
    腾讯公开报价：一次请求取全部标的。script 标签天然绕跨域，charset=GBK 保证中文不乱码。
    不写 setInterval；autoFetch 只在页面启动时取一次。失败保留手填原值。            */
 function quoteCode(c){
-  var raw=String(c||'').trim(),s=raw.toLowerCase();
+  var raw=String(c||'').trim()
+    .replace(/[\uFF01-\uFF5E]/g,function(ch){return String.fromCharCode(ch.charCodeAt(0)-0xFEE0)})
+    .replace(/\s+/g,'');
+  var s=raw.toLowerCase();
+  // 后缀写法：600519.SH / 00700.HK / AAPL.US / 430047.BJ
+  var suf=s.match(/^([a-z0-9]+)\.(sh|sz|bj|hk|us)$/);
+  if(suf){
+    if(suf[2]==='us')return 'us'+suf[1].toUpperCase();
+    return suf[2]+suf[1];
+  }
   if(s.slice(0,2)==='us')return 'us'+raw.slice(2).toUpperCase();
-  if(/^(sh|sz|bj|hk)[0-9a-z.]+$/.test(s))return s;
-  if(/^\d{6}$/.test(s))return (/^6/.test(s)?'sh':'sz')+s;
+  if(/^(sh|sz|bj|hk)\d{4,6}$/.test(s))return s;
+  if(/^\d{6}$/.test(s))return (/^(6|9)/.test(s)?'sh':/^(4|8)/.test(s)?'bj':'sz')+s;
   if(/^\d{1,5}$/.test(s))return 'hk'+('00000'+s).slice(-5);
   if(/^[a-z][a-z0-9.\-]{0,9}$/.test(s))return 'us'+raw.toUpperCase();
   return s;
 }
-function fetchQuotes(codes){
+function fetchQuotes(codes,host){
   return new Promise(function(resolve,reject){
     var s=document.createElement('script');
     s.charset='GBK';
-    s.src='https://qt.gtimg.cn/q='+codes.join(',')+'&_='+Date.now();
+    s.src='https://'+(host||'qt.gtimg.cn')+'/q='+codes.join(',')+'&_='+Date.now();
     var done=false,timer=setTimeout(function(){finish(new Error('请求超时，请检查网络后重试'))},10000);
     function finish(err){
       if(done)return;done=true;clearTimeout(timer);
@@ -299,17 +308,39 @@ function doFetch(silent){
   fetching=true;fetchState='正在拉取…';
   if(!silent)render();
   var codes=[],map={};
-  DB.assets.forEach(function(a){var qc=quoteCode(a.code);if(qc){codes.push(qc);map[qc]=a.id}});
-  fetchQuotes(codes).then(function(out){
+  // 同一代码可能被多只标的共用（如 SH600519 / 600519），必须全部回填，不能只更新最后一只
+  DB.assets.forEach(function(a){var qc=quoteCode(a.code);if(qc){
+    if(codes.indexOf(qc)<0)codes.push(qc);
+    (map[qc]=map[qc]||[]).push(a.id);
+  }});
+  function apply(out){
     var got=0,miss=[];
-    Object.keys(out).forEach(function(qc){var a=asset(map[qc]);if(a){a.price=out[qc];got++}});
+    Object.keys(out).forEach(function(qc){(map[qc]||[]).forEach(function(id){
+      var a=asset(id);if(a){a.price=out[qc];got++}
+    })});
     DB.assets.forEach(function(a){if(!out[quoteCode(a.code)])miss.push(a.name)});
+    return{got:got,miss:miss};
+  }
+  function finish(r){
     fetching=false;
-    fetchState='已更新 '+got+' 只 · '+new Date().toLocaleTimeString('zh-CN',{hour12:false});
+    fetchState='已更新 '+r.got+' 只 · '+new Date().toLocaleTimeString('zh-CN',{hour12:false});
     save();render();
-    if(!got)banner('行情源没有返回价格，已保留全部手填原值。',true);
-    else if(miss.length)banner('已更新 '+got+' 只；未取到：'+miss.join('、')+'（保留原值，可手填）。');
+    if(!r.got){
+      var tried=DB.assets.map(function(a){return a.code+' → '+quoteCode(a.code)}).join('、');
+      banner('行情源没有返回价格，已保留全部手填原值。尝试的代码：'+tried+
+        '。正确格式示例：A股 600519 / SH600519，港股 00700 / HK00700，美股 AAPL / USAAPL；也支持 600519.SH。',true);
+    }
+    else if(r.miss.length)banner('已更新 '+r.got+' 只；未取到：'+r.miss.join('、')+'（保留原值，可手填）。代码格式示例：600519 / 00700 / AAPL。');
     else banner('');
+  }
+  fetchQuotes(codes).then(function(out){
+    var r=apply(out);
+    // 全部没取到且代码格式看起来合法时，换备用节点重试一次（仍非轮询，仅失败时发生）
+    if(!r.got&&codes.length&&codes.every(function(q){return /^(sh|sz|bj|hk|us)[a-z0-9.]+$/i.test(q)})){
+      fetchState='备用节点重试中…';if(!silent)render();
+      return fetchQuotes(codes,'sqt.gtimg.cn').then(function(out2){finish(apply(out2))});
+    }
+    finish(r);
   }).catch(function(e){
     fetching=false;fetchState='拉取失败';
     render();banner(e.message+'。已保留原有手填值，不会清空数据。',true);
