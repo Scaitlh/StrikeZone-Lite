@@ -76,6 +76,8 @@
   .b-far{background:var(--bg);color:var(--muted)}
   .hit{background:rgba(224,57,43,.07)}
   .empty{padding:34px 16px;text-align:center;color:var(--muted);font-size:13px}
+  .qcmap{color:var(--accent);font-weight:600}
+  .qcbad{color:var(--up);font-weight:600}
   .formmsg{font-size:12px;margin-top:8px;min-height:18px;color:var(--down)}
   .formmsg.err{color:var(--up)}
   .quick{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
@@ -326,9 +328,15 @@ function doFetch(silent){
     fetchState='已更新 '+r.got+' 只 · '+new Date().toLocaleTimeString('zh-CN',{hour12:false});
     save();render();
     if(!r.got){
-      var tried=DB.assets.map(function(a){return a.code+' → '+quoteCode(a.code)}).join('、');
-      banner('行情源没有返回价格，已保留全部手填原值。尝试的代码：'+tried+
-        '。正确格式示例：A股 600519 / SH600519，港股 00700 / HK00700，美股 AAPL / USAAPL；也支持 600519.SH。',true);
+      var bad=DB.assets.filter(function(a){return !/^(sh|sz|bj|hk|us)[a-z0-9.]+$/i.test(quoteCode(a.code))});
+      if(bad.length){
+        banner('行情源没有返回价格：以下标的代码无效 → '+bad.map(function(a){
+          return a.name+'「'+(a.code||'空')+'」'}).join('、')+
+          '。请到「击球区」把代码改成 600519 / 00700 / AAPL 这类格式（不要填中文名）。手填原值已保留。',true);
+      }else{
+        banner('代码格式都正确，但行情源没返回数据——多半是当前预览环境拦截了外部脚本。已保留全部手填原值。'+
+          '请用浏览器直接打开本地 index.html，或访问线上地址 https://scaitlh.github.io/StrikeZone-Lite/ 再试；仍不行则手填现价即可。',true);
+      }
     }
     else if(r.miss.length)banner('已更新 '+r.got+' 只；未取到：'+r.miss.join('、')+'（保留原值，可手填）。代码格式示例：600519 / 00700 / AAPL。');
     else banner('');
@@ -475,8 +483,10 @@ function viewWatch(){
     '<th>距击球区</th><th>状态</th><th>永不卖出</th><th>超级低估</th><th></th></tr></thead><tbody>';
   if(!DB.assets.length)h+=emptyRow(10,'标的库是空的，在下面添加。');
   DB.assets.forEach(function(a){
-    var s=strike(a);
-    h+='<tr'+(s.k==='b-in'?' class="hit"':'')+'><td><div class="nm">'+esc(a.name)+'</div><div class="cd">'+esc(a.code)+'</div></td>'+
+    var s=strike(a),qc=quoteCode(a.code);
+    var qcOk=/^(sh|sz|bj|hk|us)[a-z0-9.]+$/i.test(qc);
+    h+='<tr'+(s.k==='b-in'?' class="hit"':'')+'><td><div class="nm">'+esc(a.name)+'</div><div class="cd">'+esc(a.code||'（代码为空）')+
+      '<div class="'+(qcOk?'qcmap':'qcbad')+'">取数代码 → '+(qc?esc(qc):'（空，无法取数）')+(qcOk?'':' ✗格式无效')+'</div></div></td>'+
       '<td class="muted">'+a.cur+'</td>'+
       '<td><input class="mini" type="number" step="any" value="'+n(a.fair)+'" data-edit="asset" data-id="'+a.id+'" data-field="fair"></td>'+
       '<td><input class="mini" type="number" step="any" value="'+n(a.strike)+'" data-edit="asset" data-id="'+a.id+'" data-field="strike"></td>'+
